@@ -629,18 +629,22 @@ void MainWindow::removeManuals()
         QMessageBox::critical(this, tr("Error"), tr("Invalid locale value."));
         return;
     }
-    QStringList packageList
-        = queryCmd.getOut("dpkg-query", {"-W", "--showformat=${Package}\n", "--", "mx-docs-*", "mx-faq-*"}, true)
-              .split('\n', Qt::SkipEmptyParts);
+    const QString output = queryCmd.getOut("dpkg-query", {"-W", "--showformat=${db:Status-Status}\t${Package}\n"}, true);
     if (!queryCmd.succeeded()) {
         showCommandError(this, queryCmd, tr("Could not query installed manuals."));
         return;
     }
-    for (qsizetype index = packageList.size() - 1; index >= 0; --index) {
-        if (exclusionRegex.match(packageList.at(index)).hasMatch()) {
-            packageList.removeAt(index);
+    QStringList packageList;
+    const QStringList records = output.split('\n', Qt::SkipEmptyParts);
+    for (const QString &record : records) {
+        if (record.startsWith("installed\t")) {
+            const QString name = record.section('\t', 1);
+            if (ManualPackages::isManualPackageName(name) && !exclusionRegex.match(name).hasMatch()) {
+                packageList.append(name);
+            }
         }
     }
+    packageList.removeDuplicates();
 
     if (packageList.isEmpty()) {
         QMessageBox::information(this, tr("Remove Manuals"), tr("No manuals to remove."));

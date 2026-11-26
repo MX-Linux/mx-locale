@@ -27,12 +27,6 @@ bool fail(const QString &message)
     return false;
 }
 
-bool isManualPackageName(const QString &value)
-{
-    static const QRegularExpression regex(R"(\Amx-(?:docs|faq)-[a-z]{2,3}(?:-[a-z]{2,4})?\z)");
-    return regex.match(value).hasMatch();
-}
-
 bool parseLocaleAssignment(const QString &line, QString &key, QString &value)
 {
     static const QRegularExpression regex(
@@ -370,7 +364,7 @@ bool purgePackages(const QStringList &arguments)
         return true;
     }
     for (const QString &packageName : arguments) {
-        if (!isManualPackageName(packageName)) {
+        if (!ManualPackages::isManualPackageName(packageName)) {
             return fail(QObject::tr("Invalid package name"));
         }
     }

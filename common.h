@@ -86,6 +86,15 @@ inline bool localeMatchesGenLine(const QString &locale, const QString &line)
 }
 } // namespace LocaleValidation
 
+namespace ManualPackages
+{
+inline bool isManualPackageName(const QString &value)
+{
+    static const QRegularExpression regex(R"(\Amx-(?:docs|faq)-[a-z]{2,3}(?:-[a-z]{2,4})?\z)");
+    return regex.match(value).hasMatch();
+}
+} // namespace ManualPackages
+
 // System paths
 namespace Paths
 {
