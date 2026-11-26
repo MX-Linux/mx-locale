@@ -552,6 +552,7 @@ void MainWindow::updateLocaleListUI()
     disableGUI(true);
     ui->listWidget->sortItems();
     ui->labelCountLocale->setText(tr("Locales enabled: %1").arg(countEnabled));
+    onFilterChanged(ui->comboFilter->currentText());
     disableGUI(false);
 }
 
