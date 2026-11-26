@@ -237,6 +237,17 @@ update_aur_package() {
         exit 1
     fi
 
+    local source_dir="mx-locale-${version#v}"
+    if ! tar -tzf "/tmp/${version}.tar.gz" -- "$source_dir/CMakeLists.txt" >/dev/null; then
+        print_error "Archive is missing $source_dir/CMakeLists.txt"
+        exit 1
+    fi
+    if ! rg -q '^_srcdir=' "$pkgbuild"; then
+        print_error "PKGBUILD is missing its _srcdir assignment"
+        exit 1
+    fi
+    sed -i "s|^_srcdir=.*|_srcdir=\"$source_dir\"|" "$pkgbuild"
+
     # Update checksum in PKGBUILD
     sed -i "s/sha256sums=.*/sha256sums=('${checksum}')/" "$pkgbuild"
 
