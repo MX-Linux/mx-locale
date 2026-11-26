@@ -618,7 +618,7 @@ void MainWindow::removeManuals()
         return;
     }
 
-    const QString exclusionPattern = QString("mx-(docs|faq)-(en|common%1)")
+    const QString exclusionPattern = QString("^mx-(docs|faq)-(en|common%1)$")
                                          .arg(lang == "en" || lang == "C"
                                                   ? ""
                                                   : QString("|%1").arg(QRegularExpression::escape(lang)));
