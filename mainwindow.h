@@ -88,7 +88,7 @@ private:
     int countEnabled {};
 
     [[nodiscard]] QString getCurrentLang() const;
-    [[nodiscard]] QString getCurrentSessionLang() const;
+    [[nodiscard]] QStringList getSessionLocales() const;
     [[nodiscard]] QString replaceUnicodeSequences(const QString &title) const;
     [[nodiscard]] QStringList getLocaleFiles(const QStringList &directories) const;
     bool readEnabledLocales(const QString &filePath, QStringList &enabledLocales);

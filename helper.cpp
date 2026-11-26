@@ -19,16 +19,13 @@ namespace {
 using ExecutableResolution::resolveExecutable;
 using LocaleValidation::isSafeLocaleGenLine;
 using LocaleValidation::isSafeLocaleToken;
+using LocaleValidation::localeCategories;
 
 bool fail(const QString &message)
 {
     QTextStream(stderr) << message << Qt::endl;
     return false;
 }
-
-const QStringList localeCategories {"LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MESSAGES",
-                                    "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT",
-                                    "LC_IDENTIFICATION"};
 
 bool isManualPackageName(const QString &value)
 {
@@ -221,8 +218,7 @@ QStringList configuredLocales(const QStringList &settings)
 
 bool filterLocaleGen(const QStringList &arguments)
 {
-    if (arguments.isEmpty() || arguments.size() > 2 || !isSafeLocaleToken(arguments.at(0))
-        || (arguments.size() == 2 && !isSafeLocaleToken(arguments.at(1)))) {
+    if (!std::all_of(arguments.cbegin(), arguments.cend(), isSafeLocaleToken)) {
         return fail(QObject::tr("Invalid locale value"));
     }
 

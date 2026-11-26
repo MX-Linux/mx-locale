@@ -211,15 +211,25 @@ QString MainWindow::getCurrentLang() const
     return defaultlocale.value("LANG", "C").toString().replace(".utf8", ".UTF-8");
 }
 
-QString MainWindow::getCurrentSessionLang() const
+QStringList MainWindow::getSessionLocales() const
 {
-    QString sessionLang = qEnvironmentVariable("LANG").trimmed().replace(".utf8", ".UTF-8");
-    if (!isSafeLocaleToken(sessionLang)) {
-        qWarning() << "Ignoring unsafe session LANG value";
-        return {};
+    const QString all = qEnvironmentVariable("LC_ALL");
+    if (isSafeLocaleToken(all)) {
+        return {all};
     }
-    qDebug() << "Session lang" << sessionLang;
-    return sessionLang;
+
+    const QString lang = qEnvironmentVariable("LANG");
+    QStringList locales;
+    for (const QString &category : LocaleValidation::localeCategories) {
+        QString value = qEnvironmentVariable(category.toLatin1().constData());
+        if (value.isEmpty()) {
+            value = lang;
+        }
+        if (isSafeLocaleToken(value) && !locales.contains(value)) {
+            locales.append(value);
+        }
+    }
+    return locales;
 }
 
 void MainWindow::disableAllButCurrent()
@@ -237,20 +247,8 @@ void MainWindow::disableAllButCurrent()
         }
     });
 
-    const QString currentLang = ui->buttonLang->text();
-    const QString sessionLang = getCurrentSessionLang();
-    if (!isSafeLocaleToken(currentLang)) {
-        QMessageBox::critical(this, tr("Error"), tr("Invalid locale value."));
-        return;
-    }
-
-    QStringList helperArguments {currentLang};
-    if (!sessionLang.isEmpty()) {
-        helperArguments.append(sessionLang);
-    }
-
     Cmd cmd;
-    if (!cmd.runAsRoot("filter-locale-gen", helperArguments)) {
+    if (!cmd.runAsRoot("filter-locale-gen", getSessionLocales())) {
         showCommandError(this, cmd);
         return;
     }
@@ -395,9 +393,12 @@ void MainWindow::listItemChanged(QListWidgetItem *item)
     // Check for disabling of running locale
     QString localeCode = item->text().section(' ', 0, 0);
     QString text = item->text().section(QRegularExpression(R"(\s*\t)"), 0, 0);
+    const QStringList sessionLocales = getSessionLocales();
     if (item->checkState() == Qt::Unchecked
         && (LocaleValidation::localeMatchesGenLine(getCurrentLang(), text)
-            || LocaleValidation::localeMatchesGenLine(getCurrentSessionLang(), text))) {
+            || std::any_of(sessionLocales.cbegin(), sessionLocales.cend(), [&text](const QString &locale) {
+                   return LocaleValidation::localeMatchesGenLine(locale, text);
+               }))) {
         const QSignalBlocker blocker(ui->listWidget);
         item->setCheckState(Qt::Checked);
         QMessageBox::warning(this, tr("Error"),
@@ -682,9 +683,7 @@ void MainWindow::resetLocaleGen()
     });
 
     Cmd cmd;
-    const QString sessionLang = getCurrentSessionLang();
-    const QStringList sessionLocales = sessionLang.isEmpty() ? QStringList {} : QStringList {sessionLang};
-    if (!cmd.runAsRoot("reset-locale-gen", sessionLocales)) {
+    if (!cmd.runAsRoot("reset-locale-gen", getSessionLocales())) {
         showCommandError(this, cmd);
         return;
     }

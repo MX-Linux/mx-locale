@@ -42,6 +42,10 @@ inline QString resolveExecutable(const QString &program)
 
 namespace LocaleValidation
 {
+inline const QStringList localeCategories {"LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MESSAGES",
+                                    "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT",
+                                    "LC_IDENTIFICATION"};
+
 inline bool isSafeLocaleToken(const QString &value)
 {
     static const QRegularExpression regex(R"(^[A-Za-z0-9_.@-]+$)");
