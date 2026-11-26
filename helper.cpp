@@ -185,6 +185,19 @@ bool resetSubvariables(const QStringList &arguments)
 #endif
 }
 
+QStringList configuredLocales(const QStringList &settings)
+{
+    QStringList locales;
+    for (const QString &line : settings) {
+        QString key;
+        QString value;
+        if (parseLocaleAssignment(line, key, value) && (key == "LANG" || key.startsWith("LC_"))) {
+            locales.append(value);
+        }
+    }
+    return locales;
+}
+
 bool filterLocaleGen(const QStringList &arguments)
 {
     if (arguments.isEmpty() || arguments.size() > 2 || !isSafeLocaleToken(arguments.at(0))
@@ -201,14 +214,7 @@ bool filterLocaleGen(const QStringList &arguments)
     if (!readLines(Paths::defaultLocale, localeSettings, true)) {
         return false;
     }
-    QStringList protectedLocales = arguments;
-    for (const QString &line : std::as_const(localeSettings)) {
-        QString key;
-        QString value;
-        if (parseLocaleAssignment(line, key, value) && key.startsWith("LC_")) {
-            protectedLocales.append(value);
-        }
-    }
+    const QStringList protectedLocales = configuredLocales(localeSettings) + arguments;
 
     QStringList updatedLines;
     bool changed = false;
@@ -307,10 +313,6 @@ bool disableLocale(const QStringList &arguments)
         updatedLocaleGen.append(line);
     }
 
-    if (localeGenChanged && !writeLinesAtomic(Paths::localeGen, updatedLocaleGen)) {
-        return false;
-    }
-
     QStringList localeSettings;
     if (!readLines(Paths::defaultLocale, localeSettings, true)) {
         return false;
@@ -322,12 +324,18 @@ bool disableLocale(const QStringList &arguments)
         QString key;
         QString value;
         if (parseLocaleAssignment(line, key, value) && LocaleValidation::localeMatchesGenLine(value, entry)) {
+            if (key == "LANG") {
+                return fail(QObject::tr("Can't disable locale in use"));
+            }
             settingsChanged = true;
             continue;
         }
         updatedSettings.append(line);
     }
 
+    if (localeGenChanged && !writeLinesAtomic(Paths::localeGen, updatedLocaleGen)) {
+        return false;
+    }
     return !settingsChanged || writeLinesAtomic(Paths::defaultLocale, updatedSettings);
 }
 
@@ -353,19 +361,6 @@ bool purgePackages(const QStringList &arguments)
     QStringList purgeArguments {"purge", "-y"};
     purgeArguments += arguments;
     return runExternal("apt-get", purgeArguments);
-}
-
-QStringList configuredLocales(const QStringList &settings)
-{
-    QStringList locales;
-    for (const QString &line : settings) {
-        QString key;
-        QString value;
-        if (parseLocaleAssignment(line, key, value) && (key == "LANG" || key.startsWith("LC_"))) {
-            locales.append(value);
-        }
-    }
-    return locales;
 }
 
 bool resetLocaleGen(const QStringList &arguments)
