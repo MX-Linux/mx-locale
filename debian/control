@@ -11,6 +11,7 @@ Homepage: https://github.com/MX-Linux/mx-locale
 Package: mx-locale
 Architecture: any
 Depends: locales,
+         pkexec | policykit-1,
          ${misc:Depends},
          ${shlibs:Depends}
 Description: Locale configuration tool for MX Linux
