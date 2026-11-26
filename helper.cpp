@@ -175,7 +175,28 @@ bool resetSubvariables(const QStringList &arguments)
 #else
     const QString localeConf = QStringLiteral("/etc/locale.conf");
     const QString targetPath = QFile::exists(localeConf) ? localeConf : Paths::defaultLocale;
-    if (!writeLinesAtomic(targetPath, {"LANG=" + arguments.at(0)})) {
+    QStringList settings;
+    if (!readLines(targetPath, settings, true)) {
+        return false;
+    }
+
+    static const QRegularExpression assignment(R"(^\s*(?:export\s+)?(LANG|LC_[A-Z_]+)\s*=)");
+    bool hasLang = false;
+    QStringList updated;
+    for (const QString &line : std::as_const(settings)) {
+        const auto match = assignment.match(line);
+        if (match.hasMatch()) {
+            if (match.captured(1) != "LANG") {
+                continue;
+            }
+            hasLang = true;
+        }
+        updated.append(line);
+    }
+    if (!hasLang) {
+        updated.append("LANG=" + arguments.at(0));
+    }
+    if (!writeLinesAtomic(targetPath, updated)) {
         return false;
     }
     if (targetPath == localeConf) {
