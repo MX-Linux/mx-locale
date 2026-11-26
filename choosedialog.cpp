@@ -2,6 +2,7 @@
 #include <QFile>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QTextStream>
 
@@ -27,6 +28,11 @@ ChooseDialog::~ChooseDialog()
 void ChooseDialog::setup()
 {
     this->setWindowTitle(tr("MX Locale", "name of application"));
+    auto *okButton = ui->buttonBox->button(QDialogButtonBox::Ok);
+    okButton->setEnabled(false);
+    connect(ui->listWidgetAvailableLocales, &QListWidget::itemSelectionChanged, this, [this, okButton] {
+        okButton->setEnabled(!selection().isEmpty());
+    });
     buildLocaleList();
     ui->textSearch->setFocus();
     connect(ui->textSearch, &QLineEdit::textChanged, this, &ChooseDialog::textSearch_textChanged);
@@ -77,10 +83,11 @@ void ChooseDialog::buildLocaleList()
 
 QString ChooseDialog::selection() const
 {
-    if (ui->listWidgetAvailableLocales->currentRow() == -1) {
+    const auto *item = ui->listWidgetAvailableLocales->selectedItems().value(0);
+    if (!item || item->isHidden()) {
         return {};
     }
-    QString selection = ui->listWidgetAvailableLocales->currentItem()->text().section('\t', 0, 0).trimmed();
+    QString selection = item->text().section('\t', 0, 0).trimmed();
     selection = selection.replace(".utf8", ".UTF-8", Qt::CaseInsensitive);
     return selection;
 }
@@ -92,6 +99,9 @@ void ChooseDialog::textSearch_textChanged()
         auto *item = ui->listWidgetAvailableLocales->item(i);
         if (item) {
             bool shouldHide = !item->text().contains(searchText, Qt::CaseInsensitive);
+            if (shouldHide && item == ui->listWidgetAvailableLocales->currentItem()) {
+                ui->listWidgetAvailableLocales->setCurrentRow(-1);
+            }
             item->setHidden(shouldHide);
         }
     }
