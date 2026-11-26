@@ -682,7 +682,9 @@ void MainWindow::resetLocaleGen()
     });
 
     Cmd cmd;
-    if (!cmd.runAsRoot("reset-locale-gen")) {
+    const QString sessionLang = getCurrentSessionLang();
+    const QStringList sessionLocales = sessionLang.isEmpty() ? QStringList {} : QStringList {sessionLang};
+    if (!cmd.runAsRoot("reset-locale-gen", sessionLocales)) {
         showCommandError(this, cmd);
         return;
     }

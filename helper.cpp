@@ -355,17 +355,55 @@ bool purgePackages(const QStringList &arguments)
     return runExternal("apt-get", purgeArguments);
 }
 
+QStringList configuredLocales(const QStringList &settings)
+{
+    QStringList locales;
+    for (const QString &line : settings) {
+        QString key;
+        QString value;
+        if (parseLocaleAssignment(line, key, value) && (key == "LANG" || key.startsWith("LC_"))) {
+            locales.append(value);
+        }
+    }
+    return locales;
+}
+
 bool resetLocaleGen(const QStringList &arguments)
 {
-    if (!arguments.isEmpty()) {
-        return fail(QObject::tr("reset-locale-gen does not accept arguments"));
+    if (!std::all_of(arguments.cbegin(), arguments.cend(), isSafeLocaleToken)) {
+        return fail(QObject::tr("Invalid locale value"));
     }
 
-    QFile sourceFile(QDir(Paths::mxLocaleLib).filePath("locale.gen"));
-    if (!sourceFile.open(QIODevice::ReadOnly)) {
-        return fail(QObject::tr("Could not open %1").arg(sourceFile.fileName()));
+    QStringList defaults;
+    QStringList currentEntries;
+    QStringList settings;
+    if (!readLines(QDir(Paths::mxLocaleLib).filePath("locale.gen"), defaults)
+        || !readLines(Paths::localeGen, currentEntries, true)
+        || !readLines(Paths::defaultLocale, settings, true)) {
+        return false;
     }
-    return writeFileAtomic(Paths::localeGen, sourceFile.readAll());
+
+    QStringList protectedLocales = configuredLocales(settings) + arguments;
+    protectedLocales.removeDuplicates();
+    for (const QString &locale : std::as_const(protectedLocales)) {
+        bool found = false;
+        for (QString &line : defaults) {
+            const QString trimmed = line.trimmed();
+            const QString entry = trimmed.startsWith('#') ? trimmed.mid(1).trimmed() : trimmed;
+            if (LocaleValidation::localeMatchesGenLine(locale, entry)) {
+                line = entry;
+                found = true;
+            }
+        }
+        if (!found) {
+            for (const QString &line : std::as_const(currentEntries)) {
+                if (LocaleValidation::localeMatchesGenLine(locale, line) && !defaults.contains(line)) {
+                    defaults.append(line);
+                }
+            }
+        }
+    }
+    return writeLinesAtomic(Paths::localeGen, defaults);
 }
 
 bool noop(const QStringList &arguments)
