@@ -30,9 +30,9 @@ const QStringList localeCategories {"LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COL
                                     "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT",
                                     "LC_IDENTIFICATION"};
 
-bool isSafePackageName(const QString &value)
+bool isManualPackageName(const QString &value)
 {
-    static const QRegularExpression regex(R"(^[a-z0-9][a-z0-9+.-]*$)");
+    static const QRegularExpression regex(R"(\Amx-(?:docs|faq)-[a-z]{2,3}(?:-[a-z]{2,4})?\z)");
     return regex.match(value).hasMatch();
 }
 
@@ -345,7 +345,7 @@ bool purgePackages(const QStringList &arguments)
         return true;
     }
     for (const QString &packageName : arguments) {
-        if (!isSafePackageName(packageName)) {
+        if (!isManualPackageName(packageName)) {
             return fail(QObject::tr("Invalid package name"));
         }
     }
