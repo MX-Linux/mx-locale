@@ -1,11 +1,13 @@
 #!/bin/bash
 
-APPNAME="$(basename $(dirname $(pwd)))-desktop"
+set -e
 
-echodo() {
-  echo "${@}"
-  ${@}
-}
+APPNAME="$(basename "$(dirname "$PWD")")-desktop"
+
+if ! command -v tx >/dev/null; then
+    echo "Transifex client (tx) is required" >&2
+    exit 1
+fi
 
 # prepare transifex 
 if [ ! -s  .tx/config ]; then
@@ -20,15 +22,13 @@ source_file = ${APPNAME}.pot
 source_lang = en
 type = po
 EOF
-fi    
-
-
-#remove existing translations
-rm po/* 
-
-
-# get all translations
-if command -v tx >/dev/null; then
-   echodo tx pull -r antix-development.$APPNAME  --all
 fi
+
+staging_dir=$(mktemp -d)
+trap 'rm -rf -- "$staging_dir"' EXIT
+cp -R .tx "$staging_dir/"
+mkdir "$staging_dir/po"
+(cd "$staging_dir" && tx pull -r "antix-development.$APPNAME" --all)
+mkdir -p po
+cp -a "$staging_dir/po/." po/
 
