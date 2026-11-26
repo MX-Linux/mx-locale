@@ -48,17 +48,10 @@ print_success() {
 validate_version() {
     local version=$1
 
-    # Remove 'v' prefix if present for validation
-    local clean_version=${version#v}
-
-    # Check semantic version format (major.minor.patch), YY.MM, or YY.MMsuffix format
-    if ! [[ $clean_version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?[a-z]*$ ]]; then
-        print_error "Invalid version format: $version"
-        echo "Expected formats: 1.0.0, v1.0.0, YY.MM (like 26.01), or YY.MMsuffix (like 26.01arch)"
-        exit 1
+    if ! [[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+        print_error "Invalid release version '$version'. Expected a numeric tag such as 26.01 or 26.01.1." >&2
+        return 1
     fi
-
-    echo "$version"
 }
 
 # Check if tag already exists locally or on the remote
@@ -74,11 +67,7 @@ get_latest_tag() {
     {
         git tag -l
         git ls-remote --tags origin 2>/dev/null | awk '{sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}'
-    } | sort -u | while read -r tag; do
-        local clean_tag=${tag#v}
-        if [[ $clean_tag =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?[a-zA-Z0-9]*$ ]]; then printf '%s
-' "$tag"; fi
-    done | sort -V | tail -n1
+    } | grep -Ex '[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -Vu | tail -n1
 }
 
 get_tag_annotation() {
@@ -396,7 +385,7 @@ main() {
         print_step "No version specified; using latest tag '$version'"
     fi
     print_step "Validating version format..."
-    version=$(validate_version "$version")
+    validate_version "$version"
     print_success "Version format valid: $version"
 
     local current_branch
