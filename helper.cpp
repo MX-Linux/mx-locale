@@ -26,11 +26,9 @@ bool fail(const QString &message)
     return false;
 }
 
-bool isSafeLocaleKey(const QString &value)
-{
-    static const QRegularExpression regex(R"(^[A-Z_]+$)");
-    return regex.match(value).hasMatch();
-}
+const QStringList localeCategories {"LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MESSAGES",
+                                    "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT",
+                                    "LC_IDENTIFICATION"};
 
 bool isSafePackageName(const QString &value)
 {
@@ -149,7 +147,8 @@ bool ensureDefaultLocaleSymlink()
 
 bool setLocaleValues(const QStringList &arguments)
 {
-    if (arguments.size() != 2 || !isSafeLocaleKey(arguments.at(0)) || !isSafeLocaleToken(arguments.at(1))) {
+    if (arguments.size() != 2 || (arguments.at(0) != "LANG" && !localeCategories.contains(arguments.at(0)))
+        || !isSafeLocaleToken(arguments.at(1))) {
         return fail(QObject::tr("Invalid locale assignment"));
     }
 
@@ -169,10 +168,7 @@ bool resetSubvariables(const QStringList &arguments)
 
 #ifdef MX_LOCALE_ARCH
     QStringList localeArguments {"set-locale", "LANG=" + arguments.at(0)};
-    const QStringList categories {"LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MESSAGES",
-                                  "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT",
-                                  "LC_IDENTIFICATION"};
-    for (const QString &category : categories) {
+    for (const QString &category : localeCategories) {
         localeArguments.append(category + '=' + arguments.at(0));
     }
     return runExternal("localectl", localeArguments);
