@@ -3,7 +3,7 @@ host = https://www.transifex.com
 
 [o:anticapitalista:p:antix-development:r:mx-locale-desktop]
 file_filter = po/mx-locale-desktop_<lang>.po
-source_file = mx-locale-desktop.pot
+source_file = pot/mx-locale-desktop.pot
 source_lang = en
 type        = po
 minimum_perc = 25
