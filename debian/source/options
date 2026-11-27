@@ -5,3 +5,7 @@ tar-ignore = "build-check"
 tar-ignore = "build-check2"
 tar-ignore = "build-deb"
 tar-ignore = "debian/mx-locale"
+
+# CMake build trees and locally built Arch packages.
+tar-ignore = build
+tar-ignore = build-*
