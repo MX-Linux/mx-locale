@@ -7,6 +7,7 @@
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QStringList>
 #include <QTextStream>
 
@@ -388,22 +389,40 @@ bool resetLocaleGen(const QStringList &arguments)
 
     QStringList protectedLocales = configuredLocales(settings) + arguments;
     protectedLocales.removeDuplicates();
+    QStringList activeEntries;
+    QSet<QString> activeNames;
+    QStringList missingLocales;
     for (const QString &locale : std::as_const(protectedLocales)) {
         bool found = false;
-        for (QString &line : defaults) {
-            const QString trimmed = line.trimmed();
-            const QString entry = trimmed.startsWith('#') ? trimmed.mid(1).trimmed() : trimmed;
-            if (LocaleValidation::localeMatchesGenLine(locale, entry)) {
-                line = entry;
+        for (const QString &line : std::as_const(currentEntries)) {
+            if (LocaleValidation::localeMatchesGenLine(locale, line)) {
+                const QString entry = line.simplified();
+                activeEntries.append(entry);
+                activeNames.insert(entry.section(' ', 0, 0));
                 found = true;
             }
         }
         if (!found) {
-            for (const QString &line : std::as_const(currentEntries)) {
-                if (LocaleValidation::localeMatchesGenLine(locale, line) && !defaults.contains(line)) {
-                    defaults.append(line);
-                }
-            }
+            missingLocales.append(locale);
+        }
+    }
+    activeEntries.removeDuplicates();
+
+    for (QString &line : defaults) {
+        const QString trimmed = line.trimmed();
+        const QString entry = (trimmed.startsWith('#') ? trimmed.mid(1) : trimmed).simplified();
+        if (activeNames.contains(entry.section(' ', 0, 0))) {
+            // Keep the active encoding for this output name.
+            line = activeEntries.contains(entry) ? entry : "# " + entry;
+        } else if (std::any_of(missingLocales.cbegin(), missingLocales.cend(), [&entry](const QString &locale) {
+                       return LocaleValidation::localeMatchesGenLine(locale, entry);
+                   })) {
+            line = entry;
+        }
+    }
+    for (const QString &entry : std::as_const(activeEntries)) {
+        if (!defaults.contains(entry)) {
+            defaults.append(entry);
         }
     }
     return writeLinesAtomic(Paths::localeGen, defaults);
