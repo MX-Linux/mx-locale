@@ -10,7 +10,8 @@ usage() {
     cat <<'HELP'
 Usage: release [OPTIONS] [VERSION]
 Create or reuse an annotated release tag and publish the corresponding AUR recipe.
-Omit VERSION to reuse the latest version tag. Run inside the project checkout.
+Omit VERSION to reuse the latest eligible tag. AUR releases take numeric versions
+such as 26.01 or v1.0.0. Tag-only releases also accept suffixes such as 26.01arch.
   -n, --no-push       Commit the AUR update locally. Normal releases still push the project tag.
   -r, --remote NAME   Git remote for the project tag (detected from the recipe)
   -a, --aur-dir DIR   Separate AUR checkout (default: aur)
@@ -49,8 +50,10 @@ while (($#)); do
     shift
 done
 [[ $update_only == false || $tag_only == false ]] || die "--update and --tag-only cannot be combined"
-version_re='^v?[0-9]+\.[0-9]+(\.[0-9]+)?[a-zA-Z0-9]*$'
-[[ -z $tag || $tag =~ $version_re ]] || die "Invalid version format: $tag. Expected formats include 26.01, v1.0.0 and 26.01arch."
+version_re='^v?[0-9]+[.][0-9]+([.][0-9]+)?'
+if [[ $tag_only == true ]]; then version_re+='[a-zA-Z0-9]*'; fi
+version_re+='$'
+[[ -z $tag || $tag =~ $version_re ]] || die "Invalid version for this release: $tag. See --help for supported formats."
 root=$(git rev-parse --show-toplevel) || die "run inside a project checkout"
 cd -- "$root"
 exec 8<"$root"
@@ -93,7 +96,7 @@ destination=$(git remote get-url --push "$remote")
 git ls-remote --tags --refs "$destination" > "$work/tags" || die "Could not check tag on $remote"
 sed 's|^.*refs/tags/||' "$work/tags" > "$work/names"
 if [[ $update_only == false ]]; then git tag -l >> "$work/names"; fi
-latest=$(awk '/^v?[0-9]+\.[0-9]+(\.[0-9]+)?[a-zA-Z0-9]*$/ {v=$0; sub(/^v/,"",v); print v, $0}' "$work/names" | LC_ALL=C sort -k1,1V -k2,2 | tail -1 | awk '{print $2}')
+latest=$(awk -v re="$version_re" '$0 ~ re {v=$0; sub(/^v/,"",v); print v, $0}' "$work/names" | LC_ALL=C sort -k1,1V -k2,2 | tail -1 | awk '{print $2}')
 if [[ -z $tag ]]; then
     [[ -n $latest ]] || die "no version tags found. Specify a version"
     tag=$latest
