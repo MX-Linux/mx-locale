@@ -332,7 +332,8 @@ bool disableLocale(const QStringList &arguments)
     for (const QString &line : std::as_const(localeSettings)) {
         QString key;
         QString value;
-        if (parseLocaleAssignment(line, key, value) && LocaleValidation::localeMatchesGenLine(value, entry)) {
+        if (parseLocaleAssignment(line, key, value) && (key == "LANG" || localeCategories.contains(key) || key == "LC_ALL")
+            && LocaleValidation::localeMatchesGenLine(value, entry)) {
             if (key == "LANG") {
                 return fail(QObject::tr("Can't disable locale in use"));
             }
