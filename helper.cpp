@@ -120,22 +120,6 @@ bool runExternal(const QString &program, const QStringList &arguments)
     return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
 }
 
-bool ensureDefaultLocaleSymlink()
-{
-    const QString localeConf = QStringLiteral("/etc/locale.conf");
-    const QString relativeTarget = QDir(QFileInfo(Paths::defaultLocale).path()).relativeFilePath(localeConf);
-    QFileInfo info(Paths::defaultLocale);
-    if (info.isSymLink() && info.symLinkTarget() == localeConf) {
-        return true;
-    }
-
-    QFile::remove(Paths::defaultLocale);
-    if (::symlink(relativeTarget.toLocal8Bit().constData(), Paths::defaultLocale.toLocal8Bit().constData()) != 0) {
-        return fail(QObject::tr("Could not recreate %1").arg(Paths::defaultLocale));
-    }
-    return true;
-}
-
 bool setLocaleValues(const QStringList &arguments)
 {
     if (arguments.size() != 2 || (arguments.at(0) != "LANG" && !localeCategories.contains(arguments.at(0)))
@@ -151,23 +135,11 @@ bool setLocaleValues(const QStringList &arguments)
 #endif
 }
 
-bool resetSubvariables(const QStringList &arguments)
+#ifndef MX_LOCALE_ARCH
+bool resetLocaleCategoriesInFile(const QString &path, const QString &lang)
 {
-    if (arguments.size() != 1 || !isSafeLocaleToken(arguments.at(0))) {
-        return fail(QObject::tr("Invalid locale value"));
-    }
-
-#ifdef MX_LOCALE_ARCH
-    QStringList localeArguments {"set-locale", "LANG=" + arguments.at(0)};
-    for (const QString &category : localeCategories) {
-        localeArguments.append(category + '=' + arguments.at(0));
-    }
-    return runExternal("localectl", localeArguments);
-#else
-    const QString localeConf = QStringLiteral("/etc/locale.conf");
-    const QString targetPath = QFile::exists(localeConf) ? localeConf : Paths::defaultLocale;
     QStringList settings;
-    if (!readLines(targetPath, settings, true)) {
+    if (!readLines(path, settings, true)) {
         return false;
     }
 
@@ -185,15 +157,40 @@ bool resetSubvariables(const QStringList &arguments)
         updated.append(line);
     }
     if (!hasLang) {
-        updated.append("LANG=" + arguments.at(0));
+        updated.append("LANG=" + lang);
     }
-    if (!writeLinesAtomic(targetPath, updated)) {
+    return writeLinesAtomic(path, updated);
+}
+#endif
+
+bool resetSubvariables(const QStringList &arguments)
+{
+    if (arguments.size() != 1 || !isSafeLocaleToken(arguments.at(0))) {
+        return fail(QObject::tr("Invalid locale value"));
+    }
+
+#ifdef MX_LOCALE_ARCH
+    QStringList localeArguments {"set-locale", "LANG=" + arguments.at(0)};
+    for (const QString &category : localeCategories) {
+        localeArguments.append(category + '=' + arguments.at(0));
+    }
+    return runExternal("localectl", localeArguments);
+#else
+    const QString localeConf = QStringLiteral("/etc/locale.conf");
+    const QFileInfo legacyFile(Paths::defaultLocale);
+    if (!legacyFile.exists() && !legacyFile.isSymLink() && QFile::exists(localeConf)) {
+        const QString target = QDir(legacyFile.path()).relativeFilePath(localeConf);
+        if (::symlink(target.toLocal8Bit().constData(), Paths::defaultLocale.toLocal8Bit().constData()) != 0) {
+            return fail(QObject::tr("Could not create %1").arg(Paths::defaultLocale));
+        }
+    }
+
+    const QFileInfo modernFile(localeConf);
+    if (modernFile.exists() && modernFile.canonicalFilePath() != QFileInfo(Paths::defaultLocale).canonicalFilePath()
+        && !resetLocaleCategoriesInFile(localeConf, arguments.at(0))) {
         return false;
     }
-    if (targetPath == localeConf) {
-        return ensureDefaultLocaleSymlink();
-    }
-    return true;
+    return resetLocaleCategoriesInFile(Paths::defaultLocale, arguments.at(0));
 #endif
 }
 

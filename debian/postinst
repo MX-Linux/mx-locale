@@ -1,10 +1,9 @@
 #!/bin/sh -e
 
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-remove" ] ; then
-    #fix missing symlink on trixie systems
-    if [ -e /etc/locale.conf ]; then
-    	ln -rsf /etc/locale.conf /etc/default/locale
-    fi  	
+    if [ -e /etc/locale.conf ] && [ ! -e /etc/default/locale ] && [ ! -L /etc/default/locale ]; then
+        ln -s ../locale.conf /etc/default/locale
+    fi
 fi
 
 #DEBHELPER#
