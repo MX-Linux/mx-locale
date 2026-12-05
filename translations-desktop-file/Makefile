@@ -9,18 +9,15 @@ XDGDIR := ./desktop-in
 DESKTOP_IN := $(wildcard $(XDGDIR)/*.desktop.in)
 DESKTOP    := $(addprefix $(BUILD)/,$(notdir $(basename $(DESKTOP_IN))))
 
-ifneq ($(strip $(LINGUAS)),)
-  LINGUAS := $(sort $(LINGUAS))
-  $(file >$(PO_DIR)/LINGUAS)
-  $(foreach po,$(LINGUAS),$(file >>$(PO_DIR)/LINGUAS,$(po)))
-else ifneq ($(wildcard $(PO_DIR)/LINGUAS),)
-  LINGUAS := $(sort $(strip $(shell grep '^[[:space:]]*[a-z]' $(PO_DIR)/LINGUAS)))
-else
-  LINGUAS := $(sort $(basename $(notdir $(wildcard $(PO_DIR)/*.po))))
-  $(foreach po,$(LINGUAS),$(file >>$(PO_DIR)/LINGUAS,$(po)))
-endif
+PO_FILES := $(wildcard $(PO_DIR)/*.po)
+CATALOGS := $(if $(strip $(LINGUAS)),$(sort $(LINGUAS)),$(basename $(notdir $(PO_FILES))))
 
-all: clean desktop
+all: desktop
+
+$(PO_DIR)/LINGUAS: FORCE
+	$(file >$@,$(CATALOGS))
+
+FORCE:
 
 locale: $(LOCALE)
 
@@ -31,7 +28,7 @@ $(BUILD)/locale/%/$(LCMSGS): $(PO_DIR)/%.po
 
 desktop: $(DESKTOP)
 
-$(BUILD)/%.desktop: $(XDGDIR)/%.desktop.in
+$(BUILD)/%.desktop: $(XDGDIR)/%.desktop.in $(PO_DIR)/LINGUAS $(PO_FILES)
 	@mkdir -p $(BUILD)/
 	@echo "  " $@ 
 	msgfmt --desktop --template $< -d $(PO_DIR) -o $@ 
@@ -42,4 +39,4 @@ clean:
 	-@rm  -f $(DESKTOP)
 	-@rm -rf $(BUILD)
 
-.PHONY: all clean desktop
+.PHONY: all clean desktop FORCE
