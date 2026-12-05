@@ -52,6 +52,25 @@ inline bool isSafeLocaleToken(const QString &value)
     return regex.match(value).hasMatch();
 }
 
+inline bool parseLocaleAssignment(const QString &line, QString &key, QString &value)
+{
+    static const QRegularExpression regex(
+        R"re(^\s*(?:export\s+)?([A-Z_]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^#\s]+))\s*(?:#.*)?$)re");
+    const auto match = regex.match(line);
+    if (!match.hasMatch()) {
+        return false;
+    }
+    key = match.captured(1);
+    value = match.captured(2);
+    if (value.isEmpty()) {
+        value = match.captured(3);
+    }
+    if (value.isEmpty()) {
+        value = match.captured(4);
+    }
+    return isSafeLocaleToken(value);
+}
+
 inline bool isSafeLocaleGenLine(const QString &value)
 {
     static const QRegularExpression regex(R"(^[A-Za-z0-9_.@-]+(?:\s+[A-Za-z0-9_.@-]+)?$)");

@@ -28,7 +28,6 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QProcess>
-#include <QSettings>
 
 #include "cmd.h"
 

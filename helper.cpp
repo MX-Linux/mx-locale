@@ -21,30 +21,12 @@ using ExecutableResolution::resolveExecutable;
 using LocaleValidation::isSafeLocaleGenLine;
 using LocaleValidation::isSafeLocaleToken;
 using LocaleValidation::localeCategories;
+using LocaleValidation::parseLocaleAssignment;
 
 bool fail(const QString &message)
 {
     QTextStream(stderr) << message << Qt::endl;
     return false;
-}
-
-bool parseLocaleAssignment(const QString &line, QString &key, QString &value)
-{
-    static const QRegularExpression regex(
-        R"re(^\s*(?:export\s+)?([A-Z_]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^#\s]+))\s*(?:#.*)?$)re");
-    const auto match = regex.match(line);
-    if (!match.hasMatch()) {
-        return false;
-    }
-    key = match.captured(1);
-    value = match.captured(2);
-    if (value.isEmpty()) {
-        value = match.captured(3);
-    }
-    if (value.isEmpty()) {
-        value = match.captured(4);
-    }
-    return isSafeLocaleToken(value);
 }
 
 QString resolveWritablePath(const QString &path)

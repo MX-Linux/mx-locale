@@ -28,6 +28,7 @@
 #include <QDebug>
 #include <QDirIterator>
 #include <QFileDialog>
+#include <QHash>
 #include <QProgressDialog>
 #include <QPointer>
 #include <QScrollBar>
@@ -45,6 +46,22 @@
 namespace {
 using LocaleValidation::isSafeLocaleGenLine;
 using LocaleValidation::isSafeLocaleToken;
+
+QHash<QString, QString> readLocaleSettings()
+{
+    QHash<QString, QString> settings;
+    QFile file(Paths::defaultLocale);
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QTextStream in(&file);
+        while (!in.atEnd()) {
+            QString key, value;
+            if (LocaleValidation::parseLocaleAssignment(in.readLine(), key, value)) {
+                settings.insert(key, value);
+            }
+        }
+    }
+    return settings;
+}
 
 void showCommandError(QWidget *parent, Cmd &cmd, const QString &fallback = QObject::tr("Operation failed."))
 {
@@ -207,8 +224,7 @@ void MainWindow::helpClicked()
 
 QString MainWindow::getCurrentLang() const
 {
-    QSettings defaultlocale(Paths::defaultLocale, QSettings::NativeFormat);
-    return defaultlocale.value("LANG", "C").toString().replace(".utf8", ".UTF-8");
+    return readLocaleSettings().value("LANG", "C").replace(".utf8", ".UTF-8");
 }
 
 QStringList MainWindow::getSessionLocales() const
@@ -258,22 +274,22 @@ void MainWindow::disableAllButCurrent()
 
 void MainWindow::setSubvariables()
 {
-    QSettings defaultlocale(Paths::defaultLocale, QSettings::NativeFormat);
+    const auto settings = readLocaleSettings();
 
     QString lang = ui->buttonLang->text();
 
-    QString ctype = defaultlocale.value("LC_CTYPE", lang).toString();
-    QString numeric = defaultlocale.value("LC_NUMERIC", lang).toString();
-    QString time = defaultlocale.value("LC_TIME", lang).toString();
-    QString collate = defaultlocale.value("LC_COLLATE", lang).toString();
-    QString monetary = defaultlocale.value("LC_MONETARY", lang).toString();
-    QString messages = defaultlocale.value("LC_MESSAGES", lang).toString();
-    QString paper = defaultlocale.value("LC_PAPER", lang).toString();
-    QString name = defaultlocale.value("LC_NAME", lang).toString();
-    QString address = defaultlocale.value("LC_ADDRESS", lang).toString();
-    QString telephone = defaultlocale.value("LC_TELEPHONE", lang).toString();
-    QString measurement = defaultlocale.value("LC_MEASUREMENT", lang).toString();
-    QString identification = defaultlocale.value("LC_IDENTIFICATION", lang).toString();
+    QString ctype = settings.value("LC_CTYPE", lang);
+    QString numeric = settings.value("LC_NUMERIC", lang);
+    QString time = settings.value("LC_TIME", lang);
+    QString collate = settings.value("LC_COLLATE", lang);
+    QString monetary = settings.value("LC_MONETARY", lang);
+    QString messages = settings.value("LC_MESSAGES", lang);
+    QString paper = settings.value("LC_PAPER", lang);
+    QString name = settings.value("LC_NAME", lang);
+    QString address = settings.value("LC_ADDRESS", lang);
+    QString telephone = settings.value("LC_TELEPHONE", lang);
+    QString measurement = settings.value("LC_MEASUREMENT", lang);
+    QString identification = settings.value("LC_IDENTIFICATION", lang);
 
     ui->pushButtonCType->setText(ctype);
     ui->pushButtonNumeric->setText(numeric);
