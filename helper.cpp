@@ -104,6 +104,18 @@ bool runExternal(const QString &program, const QStringList &arguments)
     return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
 }
 
+#ifndef MX_LOCALE_ARCH
+bool migrateSplitLocaleFiles()
+{
+    const QFileInfo legacy(Paths::defaultLocale);
+    const QFileInfo modern(QStringLiteral("/etc/locale.conf"));
+    if (legacy.isSymLink() || !legacy.isFile() || modern.isSymLink() || !modern.isFile()) {
+        return true;
+    }
+    return runExternal(QDir(Paths::mxLocaleLib).filePath("migrate-locale-files"), {});
+}
+#endif
+
 bool setLocaleValues(const QStringList &arguments)
 {
     if (arguments.size() != 2 || (arguments.at(0) != "LANG" && !localeCategories.contains(arguments.at(0)))
@@ -115,7 +127,7 @@ bool setLocaleValues(const QStringList &arguments)
 #ifdef MX_LOCALE_ARCH
     return runExternal("localectl", {"set-locale", assignment});
 #else
-    return runExternal("update-locale", {assignment});
+    return migrateSplitLocaleFiles() && runExternal("update-locale", {assignment});
 #endif
 }
 
@@ -160,6 +172,9 @@ bool resetSubvariables(const QStringList &arguments)
     }
     return runExternal("localectl", localeArguments);
 #else
+    if (!migrateSplitLocaleFiles()) {
+        return false;
+    }
     const QString localeConf = QStringLiteral("/etc/locale.conf");
     const QFileInfo legacyFile(Paths::defaultLocale);
     if (!legacyFile.exists() && !legacyFile.isSymLink() && QFile::exists(localeConf)) {

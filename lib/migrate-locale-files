@@ -1,0 +1,59 @@
+#!/bin/sh
+# Reconcile two independent Debian locale files before using the compatibility link.
+set -eu
+
+legacy=/etc/default/locale
+modern=/etc/locale.conf
+split_files() {
+    [ -f "$legacy" ] && [ ! -L "$legacy" ] && [ -f "$modern" ] && [ ! -L "$modern" ]
+}
+
+split_files || exit 0
+exec 9<"${legacy%/*}"
+flock -x 9
+split_files || exit 0
+
+work=$(mktemp -d "${legacy%/*}/.mx-locale.XXXXXXXX")
+merged=
+trap 'rm -rf -- "$work"; if [ -n "$merged" ]; then rm -f -- "$merged"; fi' EXIT
+trap 'exit 1' HUP INT TERM
+merged=$(mktemp "$modern.XXXXXXXX")
+
+# Keep the last active legacy assignment for each key, including colon lists
+# such as LANGUAGE. Treat values as file contents throughout.
+LC_ALL=C awk '
+    function assignment(line) {
+        sub(/^[[:space:]]*/, "", line)
+        sub(/^export[[:space:]]+/, "", line)
+        if (match(line, /^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=/)) {
+            value = substr(line, RLENGTH + 1)
+            sub(/^[[:space:]]*/, "", value)
+            sub(/[[:space:]]*=.*/, "", line)
+            return line
+        }
+        return ""
+    }
+    FILENAME == ARGV[1] {
+        key = assignment($0)
+        if (key != "") {
+            if (!(key in values)) keys[++count] = key
+            values[key] = value
+        }
+        next
+    }
+    !(assignment($0) in values) { print }
+    END {
+        for (i = 1; i <= count; i++) print keys[i] "=" values[keys[i]]
+    }
+' "$legacy" "$modern" > "$merged"
+cp --attributes-only --preserve=all -- "$modern" "$merged"
+
+# Prepare both replacements before changing either live path. Use a fresh
+# backup name if an administrator has split the files more than once.
+ln -s ../locale.conf "$work/locale"
+cp --preserve=all -- "$legacy" "$work/backup"
+backup=$legacy.mx-locale-bak
+if [ -e "$backup" ] || [ -L "$backup" ]; then backup=$backup.${work##*.}; fi
+ln -T -- "$work/backup" "$backup"
+mv -T -- "$merged" "$modern"
+mv -T -- "$work/locale" "$legacy"
