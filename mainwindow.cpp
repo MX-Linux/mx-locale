@@ -409,11 +409,12 @@ void MainWindow::listItemChanged(QListWidgetItem *item)
     // Check for disabling of running locale
     QString localeCode = item->text().section(' ', 0, 0);
     QString text = item->text().section(QRegularExpression(R"(\s*\t)"), 0, 0);
+    const QStringList matchingEntries = item->data(Qt::UserRole).toStringList();
     const QStringList sessionLocales = getSessionLocales();
     if (item->checkState() == Qt::Unchecked
-        && (LocaleValidation::localeMatchesGenLine(getCurrentLang(), text)
-            || std::any_of(sessionLocales.cbegin(), sessionLocales.cend(), [&text](const QString &locale) {
-                   return LocaleValidation::localeMatchesGenLine(locale, text);
+        && (LocaleValidation::localeMatchesGenLines(getCurrentLang(), matchingEntries)
+            || std::any_of(sessionLocales.cbegin(), sessionLocales.cend(), [&matchingEntries](const QString &locale) {
+                   return LocaleValidation::localeMatchesGenLines(locale, matchingEntries);
                }))) {
         const QSignalBlocker blocker(ui->listWidget);
         item->setCheckState(Qt::Checked);
@@ -436,6 +437,7 @@ void MainWindow::listItemChanged(QListWidgetItem *item)
         success = cmd.runAsRoot("enable-locale", {text});
         if (success) {
             localeGenChanged = true;
+            item->setData(Qt::UserRole, QStringList {text});
             ++countEnabled;
         } else {
             item->setCheckState(Qt::Unchecked);
@@ -469,7 +471,8 @@ void MainWindow::displayLocalesGen()
     countEnabled = 0;
     ui->listWidget->clear();
     QStringList supportedFiles = {Paths::i18nSupported, Paths::i18nSupportedLocal};
-    QStringList enabledLocales;
+    QMultiHash<QString, QString> enabledLocales;
+    QSet<QString> listed;
     if (!readEnabledLocales(Paths::localeGen, enabledLocales)) {
         return;
     }
@@ -486,13 +489,13 @@ void MainWindow::displayLocalesGen()
             QMessageBox::critical(this, tr("Error"), tr("Could not open %1").arg(file.fileName()));
             return;
         }
-        readLocaleFile(file, enabledLocales);
+        readLocaleFile(file, enabledLocales, listed);
         file.close();
     }
     updateLocaleListUI();
 }
 
-bool MainWindow::readEnabledLocales(const QString &filePath, QStringList &enabledLocales)
+bool MainWindow::readEnabledLocales(const QString &filePath, QMultiHash<QString, QString> &enabledLocales)
 {
     enabledLocales.clear();
     QFile localeFile(filePath);
@@ -508,7 +511,7 @@ bool MainWindow::readEnabledLocales(const QString &filePath, QStringList &enable
     while (!in.atEnd()) {
         QString line = in.readLine().simplified();
         if (localeRegex.match(line).hasMatch()) {
-            enabledLocales.append(line);
+            enabledLocales.insert(LocaleValidation::localeGenKey(line), line);
         }
     }
     localeFile.close();
@@ -595,15 +598,22 @@ void MainWindow::localeGen()
     ui->tabWidget->setEnabled(true);
 }
 
-void MainWindow::readLocaleFile(QFile &file, const QStringList &enabledLocale)
+void MainWindow::readLocaleFile(QFile &file, const QMultiHash<QString, QString> &enabledLocales, QSet<QString> &listed)
 {
     QTextStream in(&file);
     QRegularExpression localeRegex("^[a-z]{2,3}([^_]|_[A-Z]{2})");
     while (!in.atEnd()) {
         QString line = in.readLine().simplified();
         if (localeRegex.match(line).hasMatch()) {
+            const QString key = LocaleValidation::localeGenKey(line);
+            if (listed.contains(key)) {
+                continue;
+            }
+            listed.insert(key);
             auto item = new QListWidgetItem;
-            item->setCheckState(enabledLocale.contains(line) ? Qt::Checked : Qt::Unchecked);
+            const QStringList matchingEntries = enabledLocales.values(key);
+            item->setCheckState(matchingEntries.isEmpty() ? Qt::Unchecked : Qt::Checked);
+            item->setData(Qt::UserRole, matchingEntries.isEmpty() ? QStringList {line} : matchingEntries);
             if (item->checkState() == Qt::Checked) {
                 ++countEnabled;
             }

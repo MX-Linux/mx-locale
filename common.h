@@ -21,6 +21,8 @@
  **********************************************************************/
 #pragma once
 
+#include <algorithm>
+
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -77,6 +79,11 @@ inline bool isSafeLocaleGenLine(const QString &value)
     return regex.match(value).hasMatch();
 }
 
+inline QString normalizedCharset(QString charset)
+{
+    return charset.toLower().remove('-').remove('_');
+}
+
 inline QString canonicalLocaleName(QString value, const QString &defaultCharset = {})
 {
     const qsizetype modifierIndex = value.indexOf('@');
@@ -89,8 +96,18 @@ inline QString canonicalLocaleName(QString value, const QString &defaultCharset 
     if (charsetIndex >= 0) {
         value.truncate(charsetIndex);
     }
-    charset = charset.toLower().remove('-').remove('_');
+    charset = normalizedCharset(charset);
     return value + (charset.isEmpty() ? QString {} : '.' + charset) + modifier;
+}
+
+inline QString localeGenKey(const QString &line)
+{
+    const QStringList fields = line.simplified().split(' ');
+    if (fields.size() != 2) {
+        return line.simplified();
+    }
+    const QString &charset = fields.at(1);
+    return canonicalLocaleName(fields.first(), charset) + ' ' + normalizedCharset(charset);
 }
 
 inline bool localeMatchesGenLine(const QString &locale, const QString &line)
@@ -102,6 +119,13 @@ inline bool localeMatchesGenLine(const QString &locale, const QString &line)
     const QString name = canonicalLocaleName(locale);
     return name == canonicalLocaleName(fields.first())
         || name == canonicalLocaleName(fields.first(), fields.value(1));
+}
+
+inline bool localeMatchesGenLines(const QString &locale, const QStringList &entries)
+{
+    return std::any_of(entries.cbegin(), entries.cend(), [&locale](const QString &entry) {
+        return localeMatchesGenLine(locale, entry);
+    });
 }
 } // namespace LocaleValidation
 

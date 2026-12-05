@@ -21,6 +21,7 @@ using ExecutableResolution::resolveExecutable;
 using LocaleValidation::isSafeLocaleGenLine;
 using LocaleValidation::isSafeLocaleToken;
 using LocaleValidation::localeCategories;
+using LocaleValidation::localeGenKey;
 using LocaleValidation::parseLocaleAssignment;
 
 bool fail(const QString &message)
@@ -242,6 +243,7 @@ bool enableLocale(const QStringList &arguments)
     }
 
     const QString entry = arguments.at(0).simplified();
+    const QString entryKey = localeGenKey(entry);
     QStringList updatedLines;
     bool found = false;
     bool changed = false;
@@ -250,7 +252,11 @@ bool enableLocale(const QStringList &arguments)
         const QString trimmed = line.trimmed();
         const bool commented = trimmed.startsWith('#');
         const QString body = commented ? trimmed.mid(1).trimmed() : trimmed;
-        if (body.simplified() == entry) {
+        if (localeGenKey(body) == entryKey) {
+            if (!commented && body.simplified() != entry) {
+                // An equivalent spelling is already active. Preserve its output name.
+                return true;
+            }
             if (!found) {
                 updatedLines.append(entry);
                 found = true;
@@ -278,19 +284,24 @@ bool disableLocale(const QStringList &arguments)
     }
 
     const QString entry = arguments.at(0).simplified();
+    const QString entryKey = localeGenKey(entry);
     QStringList localeGenLines;
     if (!readLines(Paths::localeGen, localeGenLines)) {
         return false;
     }
 
     QStringList updatedLocaleGen;
+    QStringList matchingEntries;
     bool handled = false;
     bool localeGenChanged = false;
     for (const QString &line : std::as_const(localeGenLines)) {
         const QString trimmed = line.trimmed();
         const bool commented = trimmed.startsWith('#');
         const QString body = commented ? trimmed.mid(1).trimmed() : trimmed;
-        if (body.simplified() == entry) {
+        if (localeGenKey(body) == entryKey) {
+            if (!commented) {
+                matchingEntries.append(body);
+            }
             if (!handled) {
                 const QString commentedLine = "# " + entry;
                 updatedLocaleGen.append(commentedLine);
@@ -304,6 +315,10 @@ bool disableLocale(const QStringList &arguments)
         updatedLocaleGen.append(line);
     }
 
+    if (matchingEntries.isEmpty()) {
+        matchingEntries.append(entry);
+    }
+
     QStringList localeSettings;
     if (!readLines(Paths::defaultLocale, localeSettings, true)) {
         return false;
@@ -315,7 +330,7 @@ bool disableLocale(const QStringList &arguments)
         QString key;
         QString value;
         if (parseLocaleAssignment(line, key, value) && (key == "LANG" || localeCategories.contains(key) || key == "LC_ALL")
-            && LocaleValidation::localeMatchesGenLine(value, entry)) {
+            && LocaleValidation::localeMatchesGenLines(value, matchingEntries)) {
             if (key == "LANG") {
                 return fail(QObject::tr("Can't disable locale in use"));
             }

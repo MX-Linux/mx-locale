@@ -26,6 +26,8 @@
 #include <QCommandLineParser>
 #include <QFile>
 #include <QListWidget>
+#include <QMultiHash>
+#include <QSet>
 #include <QMessageBox>
 #include <QProcess>
 
@@ -90,7 +92,7 @@ private:
     [[nodiscard]] QStringList getSessionLocales() const;
     [[nodiscard]] QString replaceUnicodeSequences(const QString &title) const;
     [[nodiscard]] QStringList getLocaleFiles(const QStringList &directories) const;
-    bool readEnabledLocales(const QString &filePath, QStringList &enabledLocales);
+    bool readEnabledLocales(const QString &filePath, QMultiHash<QString, QString> &enabledLocales);
     [[nodiscard]] bool anyDifferentSubvars() const;
     void configureCategories(const QCommandLineParser &args);
     void configureTabs(const QCommandLineParser &args);
@@ -99,7 +101,7 @@ private:
     void displayLocalesGen();
     void localeGen();
     void processLocaleFiles(const QStringList &localeFiles);
-    void readLocaleFile(QFile &file, const QStringList &enabledLocale);
+    void readLocaleFile(QFile &file, const QMultiHash<QString, QString> &enabledLocales, QSet<QString> &listed);
     void removeManuals();
     void resetLocaleGen();
     void setButtons();
