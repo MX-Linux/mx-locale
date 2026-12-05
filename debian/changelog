@@ -1,3 +1,15 @@
+mx-locale (26.12) mx; urgency=medium
+
+  * Protect active locales and translation preferences during cleanup. Keep
+    both locale files during installation and preserve encodings on reset.
+  * Read quoted and exported settings and count equivalent locales once.
+    Preserve list filters after cleanup and prevent hidden selections.
+  * Remove unused MX manuals correctly, including regional editions.
+  * Restrict administrator actions to locales and MX manuals, and install the
+    required authentication tool.
+
+ -- Adrian <adrian@mxlinux.org>  Sat, 05 Dec 2026 15:55:08 -0500
+
 mx-locale (26.11) mx; urgency=medium
 
   * Keep locales used by the system language, current session, and individual
